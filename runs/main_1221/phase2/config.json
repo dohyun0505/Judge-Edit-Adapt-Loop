@@ -1,0 +1,52 @@
+{
+ "args": {
+  "run": "runs/main_1221",
+  "phase": 2,
+  "target": 32,
+  "max_req": 120,
+  "K": 2,
+  "N": 2,
+  "prompts": "target"
+ },
+ "master_seed": 25,
+ "seed_base": 25600000,
+ "lora": "runs/main_1221/lora/ck2",
+ "profile": {
+  "name": "teddy_mint_orange_ribbon_1to1",
+  "target": "teddy bear",
+  "text": "I want the teddy bear to be mint green, to wear an orange or yellow ribbon, and to have a head as tall as its body (1:1). The scene and background do not matter.",
+  "color": {
+   "name": "mint",
+   "hue_deg": [
+    150.0,
+    175.0
+   ],
+   "min_sat": 0.2,
+   "min_frac": 0.5,
+   "target_hue_deg": 162.0
+  },
+  "ribbon": {
+   "name": "orange or yellow",
+   "hue_deg": [
+    20.0,
+    65.0
+   ],
+   "min_sat": 0.45,
+   "min_val": 0.5,
+   "min_frac": 0.4,
+   "target_hue_deg": 35.0
+  },
+  "ratio": {
+   "range": [
+    0.8,
+    1.25
+   ]
+  }
+ },
+ "prompts": [
+  "a small teddy bear sitting on a desk in a spacious room, full body, wide shot, photo",
+  "a small teddy bear sitting on a floor in a spacious room, full body, wide shot, photo",
+  "a small teddy bear sitting on the floor, full body, centered, plain white background, studio photo",
+  "a tiny teddy bear sitting on the floor of a large empty room, full body, far away, wide shot, photo"
+ ]
+}

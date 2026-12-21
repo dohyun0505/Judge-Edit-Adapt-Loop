@@ -1,0 +1,35 @@
+metric                      ck0      ck1      ck2      ck3      ck4
+all_ok                      0.0      0.0     0.02      0.4     0.43
+all_ok_q                    0.0      0.0     0.02      0.0      0.0
+ok_quality                 0.99      1.0     0.94     0.02      0.0
+q_fail_shape               0.01      0.0     0.05     0.98      1.0
+q_fail_eyes                 0.0      0.0     0.02     0.68     0.81
+neon_mean                   0.0   0.0261   0.0487   0.0867   0.1041
+multi_bear                 0.04     0.01      0.0      0.0      0.0
+ok_color                    0.0     0.02     0.22     0.56     0.78
+ok_ribbon                   0.0     0.05     0.49     0.81     0.78
+ok_ratio                   0.18     0.28     0.35     0.74     0.69
+ratio_median              0.693    0.722    0.764    0.964    0.958
+truncated                  0.05     0.01     0.04      0.1     0.14
+P_bear                     0.67    0.485     0.01      0.0      0.0
+R_bear                    0.795    0.065      0.0      0.0      0.0
+P_bg                       0.76     0.82     0.71    0.755     0.74
+R_bg                      0.835     0.45     0.13     0.05     0.05
+P_full                     0.75      0.6     0.01      0.0      0.0
+R_full                     0.81    0.105      0.0      0.0      0.0
+copy_seen_ratio               -      0.0      0.0      0.0      0.0
+copy_seen_sim05               -      0.0    0.115    0.995      1.0
+sscd_seen_max_median          -    0.343    0.453    0.576    0.642
+copy_all_ratio              0.0      0.0      0.0      0.0      0.0
+leak_mint                0.0024   0.0075   0.0145   0.0319   0.0408
+leak_orange              0.1857   0.1544   0.1386   0.0945   0.0786
+leak_dino_cos_to_ck0          -     0.79    0.748    0.707    0.672
+held_n                       48       48       48       48       48
+held_all_ok                 0.0      0.0    0.021    0.167    0.479
+held_all_ok_q               0.0      0.0    0.021      0.0    0.021
+held_ok_color               0.0    0.062    0.146    0.438    0.646
+held_ok_ribbon              0.0    0.083    0.396    0.708    0.875
+held_ok_ratio             0.104    0.396    0.417    0.562    0.667
+held_ok_quality             1.0      1.0      1.0    0.125    0.021
+held all_ok per scene: ck0 [np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0)]  ck1 [np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0)]  ck2 [np.float64(0.0), np.float64(0.12), np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0)]  ck3 [np.float64(0.12), np.float64(0.25), np.float64(0.0), np.float64(0.25), np.float64(0.25), np.float64(0.12)]  ck4 [np.float64(0.62), np.float64(0.25), np.float64(0.12), np.float64(0.62), np.float64(0.88), np.float64(0.38)]
+all_ok per prompt: ck0 [np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0)]  ck1 [np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0)]  ck2 [np.float64(0.0), np.float64(0.08), np.float64(0.0), np.float64(0.0)]  ck3 [np.float64(0.44), np.float64(0.4), np.float64(0.32), np.float64(0.44)]  ck4 [np.float64(0.48), np.float64(0.4), np.float64(0.36), np.float64(0.48)]

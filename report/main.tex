@@ -1,0 +1,230 @@
+\documentclass{article}
+
+\PassOptionsToPackage{numbers, compress}{natbib}
+\usepackage[final]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\title{Judge--Edit--Adapt Loop: Imposing the User's Taste on Diffusion Model}
+
+\author{%
+  Dohyun Mah\\
+  Department of Electrical and Computer Engineering\\
+  Seoul National University\\
+  \texttt{dohyun0505@snu.ac.kr}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  A user states a visual preference once, in words, and Stable Diffusion~1.5 almost never satisfies it. We build an
+  agent loop in which a vision-language model judges each generated image, edits the failing attributes with
+  image-editing tools or regenerates, and the accepted images adapt the generator with LoRA. We first reproduce two
+  results of Lecture~19: the sample-size bias of FID, on Gaussians and on SD~1.5 samples, and two models with equal FID
+  that precision and recall separate. Following those results, we evaluate the loop with region-wise precision and
+  recall and a nearest-neighbour replication test instead of FID. After four rounds, the share of first samples that
+  satisfy all three attributes rises from 0 to 0.43, also on scenes never used for training (0.48), and no sample
+  copies a training image. However, the bear region leaves the SD~1.5 manifold, background recall falls from 0.83 to
+  0.05, and image quality collapses from the third round on: the loop trades realism for the preference.
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+
+A user states a preference once: \emph{``teddy bears should be mint green, wear an orange or yellow ribbon, and have a
+head as tall as the body (1:1)''}. Stable Diffusion~1.5~\citep{rombach2022ldm} rarely produces this: among 100
+fixed-seed samples of our four prompts, none satisfies all three attributes, none is mint, and only 18\% have the
+requested proportions. The user gives no example images, only a sentence.
+
+We propose an agent that builds its own training data. A vision-language model (VLM) \emph{judges} each image against
+the preference, \emph{edits} the failing attributes with image-editing tools (or rewrites the prompt and regenerates),
+and the accepted images are used to \emph{adapt} the generator with LoRA, which then generates the next round. The
+goal is a model that produces the preferred bear \emph{from the plain request}, without the loop.\footnote{Code:
+\todo{GitHub URL}}
+
+% =====================================================================
+\section{Reproduction: FID bias and precision/recall}
+\label{sec:repro}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/fig_repro.pdf}
+  \caption{Reproduction of Lecture~19, Fig.~1 and Fig.~3. (a) FID between two sample sets of the same 64-d standard
+  Gaussian. (b) The same test on two independent SD~1.5 sample sets with the same prompts (mean $\pm$ std of 5 random
+  subsets drawn from 2{,}000-image pools). The true FID is 0 in both panels, so every value is bias.
+  (c, d) Two models with the same FID against the real data (grey) fail in opposite ways, which precision (P) and recall
+  (R) separate (repeat 0 shown; $k=3$).}
+  \label{fig:repro}
+\end{figure}
+
+\paragraph{FID sample-size bias (Lecture~19, Fig.~1).}
+We measured FID~\citep{heusel2017fid} between two sets drawn from the same 64-d standard Gaussian for seven set sizes
+from $m=10^2$ to $m=10^4$ (5 repeats). The result matches the lecture (Fig.~\ref{fig:repro}a): $22.1\pm0.8$ at
+$m=100$, $2.21\pm0.07$ at $m=1000$ and $0.43\pm0.01$ at $m=5000$. The bias falls roughly as $1/m$.
+
+We repeated the measurement on two sets of SD~1.5 generated images (same prompts, different seeds) embedded with
+Inception-v3 pool features. For $m=100$ to $1000$, FID falls from $60.6\pm2.3$ to $16.3\pm0.3$ (5 random subsets;
+Fig.~\ref{fig:repro}b). The bias decays more slowly than $1/m$, only by a factor of about 4 over a tenfold
+increase in $m$.
+
+\paragraph{Same FID, opposite failures (Lecture~19, Fig.~3).}
+The real data are four 2-d Gaussian clusters at $(\pm1.6,\pm1.6)$ with standard deviation 0.4 (2{,}000 samples).
+Model~A never produces one cluster; model~B is the real distribution plus isotropic noise whose standard deviation
+(about 1.6) is solved numerically so that FID(B) equals FID(A) on the same real set. Over 5 repeats FID is
+$0.91\pm0.03$ for both models (lecture 0.93 and 0.92), but precision and recall ($k=3$) separate them: A has
+$P=0.98$, $R=0.73$ (lecture: 0.98, 0.71), B has $P=0.47\pm0.03$, $R=0.98$ (lecture: 0.39, 0.99)
+(Fig.~\ref{fig:repro}c,d). The gap in B's precision relative to the lecture comes from the noise level.
+
+% =====================================================================
+\section{Method: the Judge--Edit--Adapt loop}
+\label{sec:method}
+
+\paragraph{Preference.} The profile has three attributes: fur colour mint (hue $150$--$175^\circ$), a ribbon that is
+orange or yellow, and a head:body height ratio in $[0.8, 1.25]$. Scene and background are left free.
+
+\paragraph{Judge.} Qwen2.5-VL-7B-Instruct~\citep{bai2025qwen25vl}, loaded in 4 bits, gives the verdict for every attribute. Colour and ribbon are answered in one question. For the ratio, the VLM is asked
+for bounding boxes of the bear and its head in three views (full image, and crops around the bear with 15\% and 35\%
+margins); the ratio is head height over the remaining body height, and the verdict uses the median of the views only if
+at least two of them agree within 20\%. Grounding DINO~\citep{liu2024groundingdino} and SAM~\citep{kirillov2023sam}
+only localise the bear, head and ribbon to produce masks for the editing tools; they do not decide.
+
+\paragraph{Edit.} For every failing attribute the same VLM, given the image, the verdict and a one-line caption of each
+tool, chooses a tool and its target region. Three tools with different capabilities are available:
+(i) \emph{hue}, a classical recolouring of the masked region in Lab space towards the target colour, which keeps the
+luminance and hence the texture; small dark, low-chroma blobs inside the head (eyes, nose) keep their colour;
+(ii) \emph{inpaint}, SD~1.5 inpainting~\citep{rombach2022ldm} of a region (bear, ribbon, neck to add a ribbon, head)
+with a target-specific prompt; and (iii) \emph{drag}, LightningDrag~\citep{shi2024lightningdrag}, which enlarges the
+head or shrinks the body about an anchor point to change the ratio.
+Each generated image receives at most $K=2$ edit rounds. If it still fails, the VLM rewrites the prompt from the
+failing attributes and the loop regenerates, at most $N=2$ times. Images that contain several bears are re-sampled
+without consuming this budget.
+
+\paragraph{Quality gate and stage labels.} Edits can damage an image in ways the three attributes do not cover. An
+image that passes all attributes is therefore accepted only if the VLM's probability of ``yes'' is at most 0.5 for two
+questions: whether the bear is deformed, and whether its eyes are abnormally large. Each request is labelled by the
+stage at which it was accepted: directly from the generator, after edit round $i$, after regeneration $j$ and its
+edits, or failed within the budget.
+
+\paragraph{Adapt.} Accepted pairs enter a replay buffer as (\emph{request} prompt, final image). The rewritten prompt is
+never stored, so the model must learn the preference from the plain request. One phase collects 32 accepted pairs
+(at most 120 requests); the generator is SD~1.5 in phase~0 and the latest checkpoint afterwards. After each phase a
+LoRA~\citep{hu2022lora} (rank 8, $\alpha=8$, on the query, key, value and output projections of the UNet attention) is
+trained further on the new pairs only, for 10 steps per pair at batch size 1 and learning rate $10^{-4}$, with the
+optimiser state carried over. Four phases give checkpoints ck1--ck4; ck0 is SD~1.5. All models use the sampler
+settings of Section~\ref{sec:repro}.
+
+\paragraph{Evaluation.} Each checkpoint generates the same 100 fixed-seed images from the four request prompts, without
+rewriting or editing, so samples are paired across checkpoints (ck0 is the SD~1.5 set~A of Section~\ref{sec:repro}).
+\begin{itemize}
+  \item \emph{Preference:} the judge's pass rate per attribute and for all three (the first-shot rate), together with
+        the quality questions above; the stage labels of the training requests from each phase.
+  \item \emph{Selective diversity:} precision and recall ($k=3$)~\citep{kynkaanniemi2019pr} of DINOv2-base
+        features~\citep{oquab2024dinov2} against SD~1.5 set~B (independent seeds), computed separately on the bear crop
+        (Grounding DINO box), on the background (bear box filled with grey) and on the full image.
+  \item \emph{Replication:} SSCD descriptors~\citep{pizzi2022sscd} of each sample against the
+        replay buffer; a sample counts as a copy if its nearest buffer image is much closer than the second nearest
+        ($d_1/d_2<1/3$, Lecture~20~\citep{carlini2023extracting}); we also report the share with cosine similarity
+        above 0.5 to any buffer image.
+  \item \emph{Generalisation:} the same judge on 48 images of six scenes never used for collection (e.g.\ a park bench,
+        a beach), and the share of mint and orange pixels on unrelated prompts (leakage).
+\end{itemize}
+
+% =====================================================================
+\section{Experiments}
+\label{sec:exp}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figs/fig_main.pdf}
+  \caption{The adapted model across rounds. (a) One fixed seed of a request prompt (desk) and of a held-out scene
+  (beach), ck0 = SD~1.5. The bear turns mint with a ribbon by ck2; from ck3 the fur glows and the face darkens.
+  (b) First-shot rate of all three attributes on the request prompts ($n=100$) and on held-out scenes ($n=48$), and
+  the share passing the quality check; error bars are binomial standard errors over evaluation samples.}
+  \label{fig:main}
+\end{figure}
+
+\begin{table}[t]
+  \caption{Metrics per checkpoint (100 fixed-seed samples of the request prompts unless stated). Preference rises and
+  nothing is copied, but quality and diversity collapse from ck3.}
+  \label{tab:main}
+  \centering
+  \small
+  \begin{tabular}{lccccc}
+    \toprule
+     & ck0 (SD 1.5) & ck1 & ck2 & ck3 & ck4 \\
+    \midrule
+    All three attributes & 0.00 & 0.00 & 0.02 & 0.40 & 0.43 \\
+    \quad colour / ribbon / ratio & .00 / .00 / .18 & .02 / .05 / .28 & .22 / .49 / .35 & .56 / .81 / .74 & .78 / .78 / .69 \\
+    Quality check passed & 0.99 & 1.00 & 0.94 & 0.02 & 0.00 \\
+    Held-out scenes, all three ($n=48$) & 0.00 & 0.00 & 0.02 & 0.17 & 0.48 \\
+    \midrule
+    Bear P / R & .67 / .80 & .48 / .07 & .01 / .00 & .00 / .00 & .00 / .00 \\
+    Background P / R & .76 / .83 & .82 / .45 & .71 / .13 & .76 / .05 & .74 / .05 \\
+    \midrule
+    Copies ($d_1/d_2<1/3$) & -- & 0.00 & 0.00 & 0.00 & 0.00 \\
+    SSCD sim.\ $>0.5$ to buffer & -- & 0.00 & 0.12 & 0.99 & 1.00 \\
+    Mint pixels, other prompts & 0.002 & 0.007 & 0.015 & 0.032 & 0.041 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+We ran the loop once (four phases, 232 requests, 112 accepted pairs) on one GPU: collection and LoRA training took
+4.9~h and the evaluation 3.2~h. Table~\ref{tab:main} and Fig.~\ref{fig:main} summarise the checkpoints.
+
+\paragraph{Preference.} The first-shot rate of all three attributes rises from 0 to 0.40 at ck3 and 0.43 at ck4
+($\pm0.05$), with colour, ribbon and ratio all improving (median head:body ratio 0.69 $\rightarrow$ 0.96). It transfers
+to scenes never used for training (0.48 at ck4). The stage labels show how the training data were made: in phases 0--2
+only 1 of 112 requests was accepted directly from the generator, 47 after edits and 48 after regeneration, and 16
+failed. In phase 3, 104 of 120 requests failed, 103 of them because an image that already satisfied all three
+attributes was rejected by the quality gate.
+
+\paragraph{Quality collapse.} The quality check passes for 94\% of the ck2 samples but only 2\% at ck3 and none at
+ck4; the judge flags a deformed bear in 98--100\% and abnormal eyes in 68--81\% of them. The samples show saturated,
+glowing fur and dark faces (Fig.~\ref{fig:main}a). Hence the share that satisfies the preference \emph{and} passes the
+quality check never exceeds 0.02.
+
+\paragraph{Selective diversity.} The bear region narrows as intended, but its precision also falls to 0 by ck2: the
+bears leave the SD~1.5 manifold rather than concentrating inside it. On the background, precision stays at the SD~1.5
+level (0.71--0.82 vs 0.76), so backgrounds stay realistic, but recall drops from 0.83 to 0.05. The hypothesis that the
+free attributes keep their diversity is therefore rejected: the loop narrows the whole image, not only the bear.
+
+\paragraph{Replication.} No sample is a copy under the $d_1/d_2<1/3$ test at any checkpoint, yet from ck3 almost every
+sample has SSCD similarity above 0.5 to some buffer image. The samples resemble the buffer as a group rather than any
+single image, which the ratio test is not designed to detect.
+Leakage is small but grows: mint pixels on unrelated prompts rise from 0.2\% to 4.1\%.
+
+% =====================================================================
+\section{Discussion and limitations}
+
+The loop reaches its goal in attribute terms, but each phase trains on images that the previous checkpoint generated
+and the tools edited, so artefacts compound: the quality gate rejects them only after they dominate the samples
+(phase~3), a self-consuming collapse~\citep{shumailov2024collapse}. Mixing in SD~1.5 samples, gating on distance to
+ck0, or stopping at ck2 are natural remedies we did not test. \emph{Limitations.} The loop was run once, so the error
+bars reflect evaluation samples only; the same VLM accepts training data and scores the results, without a human
+check; the quality thresholds were chosen on an earlier pilot run; and LoRA training is not bitwise reproducible.
+
+\paragraph{Use of generative AI.}
+Claude Code (Anthropic) was used to write and debug the pipeline and evaluation code, to run and monitor the
+experiments, to make the figures and to draft parts of this report. The author designed the experiments, chose the
+metrics, inspected the generated images and checked the reported numbers against the logs.
+\todo{confirm or edit this statement}
+
+{\small
+\bibliographystyle{plainnat}
+\bibliography{refs}
+}
+
+\end{document}
