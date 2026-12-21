@@ -36,7 +36,7 @@
   results of Lecture~19: the sample-size bias of FID, on Gaussians and on SD~1.5 samples, and two models with equal FID
   that precision and recall separate. Following those results, we evaluate the loop with region-wise precision and
   recall and a nearest-neighbour replication test instead of FID. After four rounds, the share of first samples that
-  satisfy all three attributes rises from 0 to 0.43, also on scenes never used for training (0.48), and no sample
+  satisfy all three attributes rises from 0 to 0.43, also on unseen scenes (0.48), and no sample
   copies a training image. However, the bear region leaves the SD~1.5 manifold, background recall falls from 0.83 to
   0.05, and image quality collapses from the third round on: the loop trades realism for the preference.
 \end{abstract}
@@ -126,7 +126,8 @@ trained further on the new pairs only, for 10 steps per pair at batch size 1 and
 optimiser state carried over. Four phases give checkpoints ck1--ck4; ck0 is SD~1.5. All models use the sampler
 settings of Section~\ref{sec:repro}.
 
-\paragraph{Evaluation.} Each checkpoint generates the same 100 fixed-seed images from the four request prompts, without
+\paragraph{Evaluation.} Each checkpoint generates the same 100 fixed-seed images from the four request prompts used in training (the
+training prompts), without
 rewriting or editing, so samples are paired across checkpoints (ck0 is the SD~1.5 set~A of Section~\ref{sec:repro}).
 \begin{itemize}
   \item \emph{Preference:} the judge's pass rate per attribute and for all three (the first-shot rate), together with
@@ -138,7 +139,7 @@ rewriting or editing, so samples are paired across checkpoints (ck0 is the SD~1.
         replay buffer; a sample counts as a copy if its nearest buffer image is much closer than the second nearest
         ($d_1/d_2<1/3$, Lecture~20~\citep{carlini2023extracting}); we also report the share with cosine similarity
         above 0.5 to any buffer image.
-  \item \emph{Generalisation:} the same judge on 48 images of six scenes never used for collection (e.g.\ a park bench,
+  \item \emph{Generalisation:} the same judge on 48 images of six unseen scenes, never used for collection (e.g.\ a park bench,
         a beach), and the share of mint and orange pixels on unrelated prompts (leakage).
 \end{itemize}
 
@@ -149,15 +150,15 @@ rewriting or editing, so samples are paired across checkpoints (ck0 is the SD~1.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figs/fig_main.pdf}
-  \caption{The adapted model across rounds. (a) One fixed seed of a request prompt (desk) and of a held-out scene
+  \caption{The adapted model across rounds. (a) One fixed seed of a training prompt (desk) and of an unseen scene
   (beach), ck0 = SD~1.5. The bear turns mint with a ribbon by ck2; from ck3 the fur glows and the face darkens.
-  (b) First-shot rate of all three attributes on the request prompts ($n=100$) and on held-out scenes ($n=48$), and
+  (b) First-shot rate of all three attributes on the training prompts ($n=100$) and on unseen scenes ($n=48$), and
   the share passing the quality check; error bars are binomial standard errors over evaluation samples.}
   \label{fig:main}
 \end{figure}
 
 \begin{table}[t]
-  \caption{Metrics per checkpoint (100 fixed-seed samples of the request prompts unless stated). Preference rises and
+  \caption{Metrics per checkpoint (100 fixed-seed samples of the training prompts unless stated). Preference rises and
   nothing is copied, but quality and diversity collapse from ck3.}
   \label{tab:main}
   \centering
@@ -169,7 +170,7 @@ rewriting or editing, so samples are paired across checkpoints (ck0 is the SD~1.
     All three attributes & 0.00 & 0.00 & 0.02 & 0.40 & 0.43 \\
     \quad colour / ribbon / ratio & .00 / .00 / .18 & .02 / .05 / .28 & .22 / .49 / .35 & .56 / .81 / .74 & .78 / .78 / .69 \\
     Quality check passed & 0.99 & 1.00 & 0.94 & 0.02 & 0.00 \\
-    Held-out scenes, all three ($n=48$) & 0.00 & 0.00 & 0.02 & 0.17 & 0.48 \\
+    Unseen scenes, all three ($n=48$) & 0.00 & 0.00 & 0.02 & 0.17 & 0.48 \\
     \midrule
     Bear P / R & .67 / .80 & .48 / .07 & .01 / .00 & .00 / .00 & .00 / .00 \\
     Background P / R & .76 / .83 & .82 / .45 & .71 / .13 & .76 / .05 & .74 / .05 \\
@@ -186,7 +187,7 @@ We ran the loop once (four phases, 232 requests, 112 accepted pairs) on one GPU:
 
 \paragraph{Preference.} The first-shot rate of all three attributes rises from 0 to 0.40 at ck3 and 0.43 at ck4
 ($\pm0.05$), with colour, ribbon and ratio all improving (median head:body ratio 0.69 $\rightarrow$ 0.96). It transfers
-to scenes never used for training (0.48 at ck4). The stage labels show how the training data were made: in phases 0--2
+to unseen scenes (0.48 at ck4). The stage labels show how the training data were made: in phases 0--2
 only 1 of 112 requests was accepted directly from the generator, 47 after edits and 48 after regeneration, and 16
 failed. In phase 3, 104 of 120 requests failed, 103 of them because an image that already satisfied all three
 attributes was rejected by the quality gate.
