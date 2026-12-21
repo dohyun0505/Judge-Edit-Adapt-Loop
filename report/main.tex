@@ -52,8 +52,7 @@ requested proportions. The user gives no example images, only a sentence.
 We propose an agent that builds its own training data. A vision-language model (VLM) \emph{judges} each image against
 the preference, \emph{edits} the failing attributes with image-editing tools (or rewrites the prompt and regenerates),
 and the accepted images are used to \emph{adapt} the generator with LoRA, which then generates the next round. The
-goal is a model that produces the preferred bear \emph{from the plain request}, without the loop.\footnote{Code:
-\todo{GitHub URL}}
+goal is a model that produces the preferred bear \emph{from the plain request}, without the loop.\footnote{Code: \url{https://github.com/dohyun0505/Judge-Edit-Adapt-Loop}}
 
 % =====================================================================
 \section{Reproduction: FID bias and precision/recall}
