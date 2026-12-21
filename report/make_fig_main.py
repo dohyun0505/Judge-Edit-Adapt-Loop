@@ -1,10 +1,9 @@
 """Report Figure 2 and Table 1 from a finished main run (CPU only, reads the saved evaluation).
 
-Figure 2: (a) the same seed across checkpoints ck0..ck4, one training prompt and one unseen scene;
-          (b) per-checkpoint rates with binomial standard errors.
+Figure 2: the same seed across checkpoints ck0..ck4, (a) two training-prompt and (b) two unseen-scene samples.
 Table 1:  report/figs/table_main.tex (booktabs rows, pasted into main.tex) and the stage tallies per phase.
 
-  python report/make_fig_main.py [--run runs/main_1221] [--i 0] [--held 3_000]
+  python report/make_fig_main.py [--run runs/main_1221] [--i 37 45] [--held 0_004 5_001]
 """
 import argparse
 import json
@@ -24,8 +23,8 @@ from prefloop.eval_ckpt import target_path  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--run", default="runs/main_1221")
-ap.add_argument("--i", type=int, default=0, help="target sample index (prompt i % 4)")
-ap.add_argument("--held", default="3_000", help="unseen-scene image name (scene_index)")
+ap.add_argument("--i", type=int, nargs="+", default=[37, 45], help="target sample indices (prompt i % 4)")
+ap.add_argument("--held", nargs="+", default=["0_004", "5_001"], help="unseen-scene image names (scene_index)")
 a = ap.parse_args()
 OUT = os.path.join(ROOT, "report", "figs")
 os.makedirs(OUT, exist_ok=True)
@@ -63,32 +62,26 @@ series = {
     "quality check": [rate(judge[c], "q_ok") for c in CKS],
 }
 
-# ---------------- figure
-fig = plt.figure(figsize=(6.9, 2.15))
-gs = fig.add_gridspec(2, 7, width_ratios=[1, 1, 1, 1, 1, 0.32, 2.3], wspace=0.04, hspace=0.06)
+# ---------------- figure: two training-prompt samples (left block) and two unseen-scene samples (right block)
+LEFT = [(f"seed {i}", lambda c, i=i: target_path(a.run, c, i)) for i in a.i]
+RIGHT = [(f"seed {h}", lambda c, h=h: os.path.join(a.run, "eval", f"ck{c}", "held", f"{h}.png")) for h in a.held]
+NR = max(len(LEFT), len(RIGHT))
 plt.rcParams.update({"font.size": 7})
-for c in CKS:
-    for row, path in enumerate([target_path(a.run, c, a.i),
-                                os.path.join(a.run, "eval", f"ck{c}", "held", f"{a.held}.png")]):
-        ax = fig.add_subplot(gs[row, c])
-        if c == 0 and row == 1:  # ck0 held-out images live in the run too
-            pass
-        ax.imshow(Image.open(path).convert("RGB").resize((256, 256)))
-        ax.set_xticks([]); ax.set_yticks([])
-        if row == 0:
-            ax.set_title(f"ck{c}", fontsize=7, pad=2)
-        if c == 0:
-            ax.set_ylabel(["training prompt", "unseen scene"][row], fontsize=7)
-ax = fig.add_subplot(gs[:, 6])
-for (name, v), mk in zip(series.items(), "osd"):
-    m, s = zip(*v)
-    ax.errorbar(list(CKS), m, yerr=s, marker=mk, ms=3, capsize=2, lw=1, label=name)
-ax.set_xticks(list(CKS)); ax.set_xticklabels([f"ck{c}" for c in CKS]); ax.set_ylim(-0.03, 1.03)
-ax.tick_params(labelsize=6.5)
-ax.legend(frameon=False, fontsize=6, loc="center left", bbox_to_anchor=(0.02, 0.3), handlelength=1.0, handletextpad=0.4)
-ax.set_title("(b) all three attributes / quality ($\\pm$ s.e.)", fontsize=7, pad=2)
-fig.text(0.02, 0.97, "(a) same seed across checkpoints", fontsize=7, va="top")
-fig.subplots_adjust(left=0.035, right=0.99, top=0.86, bottom=0.1)
+fig = plt.figure(figsize=(6.9, 0.32 + 0.66 * NR))
+gs = fig.add_gridspec(NR, 11, width_ratios=[1] * 5 + [0.12] + [1] * 5, wspace=0.03, hspace=0.05)
+for block, (rows, off, title) in enumerate(((LEFT, 0, "(a) training prompts"), (RIGHT, 6, "(b) unseen scenes"))):
+    for row, (label, path) in enumerate(rows):
+        for c in CKS:
+            ax = fig.add_subplot(gs[row, off + c])
+            ax.imshow(Image.open(path(c)).convert("RGB").resize((256, 256)))
+            ax.set_xticks([]); ax.set_yticks([])
+            for sp in ax.spines.values():
+                sp.set_linewidth(0.4)
+            if row == 0:
+                ax.set_title(f"ck{c}", fontsize=7, pad=2)
+            if row == 0 and c == 2:
+                ax.text(0.5, 1.32, title, transform=ax.transAxes, ha="center", fontsize=7.5)
+fig.subplots_adjust(left=0.005, right=0.995, top=1 - 0.30 / (0.32 + 0.66 * NR), bottom=0.01)
 for ext in ("pdf", "png"):
     fig.savefig(os.path.join(OUT, f"fig_main.{ext}"), dpi=300)
 
