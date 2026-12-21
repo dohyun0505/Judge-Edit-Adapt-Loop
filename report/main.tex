@@ -149,10 +149,11 @@ rewriting or editing, so samples are paired across checkpoints (ck0 is the SD~1.
 \begin{figure}[t]
   \centering
   \includegraphics[width=\linewidth]{figs/fig_main.pdf}
-  \caption{The adapted model across rounds: the same seed from ck0 (SD~1.5) to ck4. (a) Training prompts (floor).
-  (b) Unseen scenes (park bench, car seat). The bear turns mint with a ribbon by ck2; from ck3 the fur glows and the
-  face darkens. The training-prompt backgrounds converge to one pink-purple backdrop with a dark vignette, while the
-  unseen scenes keep their own setting.}
+  \caption{The adapted model across rounds. (a) One fixed seed of a training prompt (floor, top) and of an unseen scene
+  (car seat, bottom), ck0 = SD~1.5. The bear turns mint with a ribbon by ck2; from ck3 the fur glows and the face
+  darkens. The training-prompt background turns into a pink-purple backdrop with a dark vignette, while the car seat
+  stays. (b) First-shot rate of all three attributes on the training prompts ($n=100$) and on unseen scenes ($n=48$),
+  and the share passing the quality check; error bars are binomial standard errors over evaluation samples.}
   \label{fig:main}
 \end{figure}
 
@@ -185,7 +186,7 @@ We ran the loop once (four phases, 232 requests, 112 accepted pairs) on one GPU:
 4.9~h and the evaluation 3.2~h. Table~\ref{tab:main} and Fig.~\ref{fig:main} summarise the checkpoints.
 
 \paragraph{Preference.} The first-shot rate of all three attributes rises from 0 to 0.40 at ck3 and 0.43 at ck4
-($\pm0.05$; binomial standard error), with colour, ribbon and ratio all improving (median head:body ratio 0.69 $\rightarrow$ 0.96). It transfers
+($\pm0.05$; Fig.~\ref{fig:main}b), with colour, ribbon and ratio all improving (median head:body ratio 0.69 $\rightarrow$ 0.96). It transfers
 to unseen scenes (0.48 at ck4). The stage labels show how the training data were made: in phases 0--2
 only 1 of 112 requests was accepted directly from the generator, 47 after edits and 48 after regeneration, and 16
 failed. In phase 3, 104 of 120 requests failed, 103 of them because an image that already satisfied all three
@@ -193,7 +194,7 @@ attributes was rejected by the quality gate.
 
 \paragraph{Quality collapse.} The quality check passes for 94\% of the ck2 samples but only 2\% at ck3 and none at
 ck4; the judge flags a deformed bear in 98--100\% and abnormal eyes in 68--81\% of them. The samples show saturated,
-glowing fur and dark faces (Fig.~\ref{fig:main}). Hence the share that satisfies the preference \emph{and} passes the
+glowing fur and dark faces (Fig.~\ref{fig:main}a). Hence the share that satisfies the preference \emph{and} passes the
 quality check never exceeds 0.02.
 
 \paragraph{Selective diversity.} The bear region narrows as intended, but its precision also falls to 0 by ck2: the
@@ -211,9 +212,9 @@ Leakage is small but grows: mint pixels on unrelated prompts rise from 0.2\% to 
 
 \paragraph{The scene is tuned too.} The preference concerns only the bear, but the LoRA is trained with the ordinary
 denoising loss over the whole image, so it also learns the backgrounds of the accepted images. Since the training
-prompts cover only four scenes, their backgrounds collapse to one look (Fig.~\ref{fig:main}a) and background recall
+prompts cover only four scenes, their backgrounds collapse to one look (Fig.~\ref{fig:main}a, top) and background recall
 falls already at ck1, while quality is still intact (0.83 $\rightarrow$ 0.45). In the unseen scenes we inspected, the setting
-is kept (Fig.~\ref{fig:main}b), which suggests that the model fits the four training scenes rather than one global
+is kept (Fig.~\ref{fig:main}a, bottom), which suggests that the model fits the four training scenes rather than one global
 style. Restricting the denoising loss to the bear mask is the direct fix we did not test. Part of the recall drop may
 also come from the global colour cast, which the grey bear box does not remove.
 
