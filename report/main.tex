@@ -38,7 +38,7 @@
   recall and a nearest-neighbour replication test instead of FID. After four rounds, the share of first samples that
   satisfy all three attributes rises from 0 to 0.43, also on unseen scenes (0.48), and no sample
   copies a training image. However, the bear region leaves the SD~1.5 manifold, background recall falls from 0.83 to
-  0.05, and image quality collapses from the third round on: the loop trades realism for the preference.
+  0.05, and image quality collapses from the third round on: the loop trades realism for the preference. (Code: https://github.com/dohyun0505/Judge-Edit-Adapt-Loop)
 \end{abstract}
 
 % =====================================================================
@@ -52,7 +52,7 @@ requested proportions. The user gives no example images, only a sentence.
 We propose an agent that builds its own training data. A vision-language model (VLM) \emph{judges} each image against
 the preference, \emph{edits} the failing attributes with image-editing tools (or rewrites the prompt and regenerates),
 and the accepted images are used to \emph{adapt} the generator with LoRA, which then generates the next round. The
-goal is a model that produces the preferred bear \emph{from the plain request}, without the loop.\footnote{Code: \url{https://github.com/dohyun0505/Judge-Edit-Adapt-Loop}}
+goal is a model that produces the preferred bear \emph{from the plain request}, without the loop.
 
 % =====================================================================
 \section{Reproduction: FID bias and precision/recall}
@@ -62,10 +62,9 @@ goal is a model that produces the preferred bear \emph{from the plain request}, 
   \centering
   \includegraphics[width=\linewidth]{figs/fig_repro.pdf}
   \caption{Reproduction of Lecture~19, Fig.~1 and Fig.~3. (a) FID between two sample sets of the same 64-d standard
-  Gaussian. (b) The same test on two independent SD~1.5 sample sets with the same prompts (mean $\pm$ std of 5 random
-  subsets drawn from 2{,}000-image pools). The true FID is 0 in both panels, so every value is bias.
+  Gaussian. (b) The same test on two independent SD~1.5 sample sets with the same prompts.
   (c, d) Two models with the same FID against the real data (grey) fail in opposite ways, which precision (P) and recall
-  (R) separate (repeat 0 shown; $k=3$).}
+  (R) separate.}
   \label{fig:repro}
 \end{figure}
 
@@ -91,10 +90,10 @@ $P=0.98$, $R=0.73$ (lecture: 0.98, 0.71), B has $P=0.47\pm0.03$, $R=0.98$ (lectu
 \section{Method: the Judge--Edit--Adapt loop}
 \label{sec:method}
 
-\paragraph{Preference.} The profile has three attributes: fur colour mint (hue $150$--$175^\circ$), a ribbon that is
+\paragraph{Preference.} The profile has three attributes: fur colour mint, a ribbon that is
 orange or yellow, and a head:body height ratio in $[0.8, 1.25]$. Scene and background are left free.
 
-\paragraph{Judge.} Qwen2.5-VL-7B-Instruct~\citep{bai2025qwen25vl}, loaded in 4 bits, gives the verdict for every attribute. Colour and ribbon are answered in one question. For the ratio, the VLM is asked
+\paragraph{Judge.} Qwen2.5-VL-7B-Instruct~\citep{bai2025qwen25vl} gives the verdict for every attribute. Colour and ribbon are answered in one question. For the ratio, the VLM is asked
 for bounding boxes of the bear and its head in three views (full image, and crops around the bear with 15\% and 35\%
 margins); the ratio is head height over the remaining body height, and the verdict uses the median of the views only if
 at least two of them agree within 20\%. Grounding DINO~\citep{liu2024groundingdino} and SAM~\citep{kirillov2023sam}
